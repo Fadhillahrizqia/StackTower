@@ -9,11 +9,11 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.game.stacktower"
+        applicationId = "app.project.individu"
         minSdk = 27
         targetSdk = 37
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "1.0.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

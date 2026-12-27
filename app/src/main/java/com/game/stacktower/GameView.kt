@@ -50,6 +50,9 @@ class GameData(context: Context) {
     var soundOn: Boolean
         get() = p.getBoolean("sound", true)
         set(v) { p.edit().putBoolean("sound", v).apply() }
+    var vibrateOn: Boolean
+        get() = p.getBoolean("vibrate", true)
+        set(v) { p.edit().putBoolean("vibrate", v).apply() }
     var theme: Int
         get() = p.getInt("theme", 0)
         set(v) { p.edit().putInt("theme", v).apply() }
@@ -105,6 +108,12 @@ class GameView @JvmOverloads constructor(
     private val rect = RectF()
 
     private val gold = Color.parseColor("#FFD54F")
+
+    // ---- PENYETELAN KESULITAN (ubah angka di sini setelah uji dengan teman) ----
+    private val perfectTolerance = 0.015f   // makin besar = PERFECT makin mudah
+    private val baseSpeed = 0.55f           // kecepatan awal balok
+    private val speedGrowth = 0.02f         // tambahan kecepatan per skor (sampai skor 40)
+
     private val titles = listOf(
         0 to "Pemula", 5 to "Penyusun", 15 to "Tukang Bangunan",
         30 to "Arsitek", 50 to "Master Menara", 80 to "Legenda Pencakar Langit"
@@ -160,6 +169,7 @@ class GameView @JvmOverloads constructor(
 
     // Tombol
     private lateinit var soundBtn: Btn
+    private lateinit var vibBtn: Btn
     private lateinit var backBtn: Btn
     private lateinit var renameBtn: Btn
     private var menuBtns: List<Btn> = emptyList()
@@ -222,13 +232,29 @@ class GameView @JvmOverloads constructor(
         val orange = Color.parseColor("#F57C00")
         val grey = Color.parseColor("#546E7A")
 
-        soundBtn = btn(soundLabel(), 0.855f, grey, bw * 0.6f, bh * 0.8f) { toggleSound() }
+        // Dua tombol kecil berdampingan: SUARA dan GETAR
+        val smallW = bw * 0.48f
+        val smallH = bh * 0.8f
+        val smallY = 0.855f * h
+        val smallGap = bw * 0.04f
+        soundBtn = Btn(
+            soundLabel(),
+            RectF(w / 2f - smallGap / 2f - smallW, smallY - smallH / 2f, w / 2f - smallGap / 2f, smallY + smallH / 2f),
+            grey
+        ) { toggleSound() }
+        vibBtn = Btn(
+            vibLabel(),
+            RectF(w / 2f + smallGap / 2f, smallY - smallH / 2f, w / 2f + smallGap / 2f + smallW, smallY + smallH / 2f),
+            grey
+        ) { toggleVibrate() }
+
         menuBtns = listOf(
             btn("MAIN", 0.48f, green) { transitionTo { startGame() } },
             btn("PERINGKAT", 0.575f, blue) { transitionTo { state = State.RANK } },
             btn("PROFIL", 0.67f, purple) { transitionTo { state = State.PROFILE } },
             btn("TEMA", 0.765f, orange) { transitionTo { state = State.THEME } },
-            soundBtn
+            soundBtn,
+            vibBtn
         )
         overBtns = listOf(
             btn("MAIN LAGI", 0.63f, green) { transitionTo { startGame() } },
@@ -251,11 +277,17 @@ class GameView @JvmOverloads constructor(
         pauseRect.set(cx - rad, cy - rad, cx + rad, cy + rad)
     }
 
-    private fun soundLabel() = if (store.soundOn) "SUARA: ON" else "SUARA: OFF"
+    private fun soundLabel() = if (store.soundOn) "SUARA ON" else "SUARA OFF"
+    private fun vibLabel() = if (store.vibrateOn) "GETAR ON" else "GETAR OFF"
 
     private fun toggleSound() {
         store.soundOn = !store.soundOn
         soundBtn.label = soundLabel()
+    }
+
+    private fun toggleVibrate() {
+        store.vibrateOn = !store.vibrateOn
+        vibBtn.label = vibLabel()
     }
 
     private fun activeButtons(): List<Btn> = when (state) {
@@ -415,7 +447,7 @@ class GameView @JvmOverloads constructor(
         val fromLeft = level % 2 == 0
         current = Block(if (fromLeft) 0f else width - top.width, top.width, colorFor(level))
         direction = if (fromLeft) 1 else -1
-        speed = width * (0.55f + min(score, 40) * 0.02f)
+        speed = width * (baseSpeed + min(score, 40) * speedGrowth)
     }
 
     private fun popup(text: String) {
@@ -424,7 +456,7 @@ class GameView @JvmOverloads constructor(
     }
 
     private fun buzz(type: Int) {
-        if (store.soundOn) performHapticFeedback(type)
+        if (store.vibrateOn) performHapticFeedback(type)
     }
 
     private fun burst(level: Int, x: Float, w: Float) {
@@ -457,7 +489,7 @@ class GameView @JvmOverloads constructor(
             return
         }
 
-        if (abs(cur.x - top.x) < width * 0.015f) {
+        if (abs(cur.x - top.x) < width * perfectTolerance) {
             // PERFECT
             cur.x = top.x
             combo++
